@@ -154,6 +154,118 @@ namespace SsmsQuickTools.Ssms
             }
         }
 
+        /// <summary>
+        /// Lee celda por celda todas las celdas seleccionadas, recorriendo cada bloque de
+        /// <c>SelectedCells</c> (uno por rango / Ctrl+click) y leyendo el valor de
+        /// <c>GridStorage.GetCellDataAsString</c>. A diferencia de <see cref="TryRead"/>, no usa
+        /// <c>GetDataObject</c>, que con una seleccion no contigua devuelve un solo bloque. Ademas
+        /// intenta obtener el tipo SQL de servidor de cada columna (<see cref="SsmsHost.TryGetColumnServerType"/>).
+        /// Devuelve null si no hay seleccion o no se pudo leer (<paramref name="hasSelection"/>
+        /// distingue ambos casos; el motivo queda en <paramref name="failureReason"/>).
+        /// </summary>
+        public GridSelectionData TryReadSelectedCells(out bool hasSelection, out string failureReason)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            hasSelection = false;
+
+            var grid = TryFindGrid(out failureReason);
+            if (grid == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                var blocks = grid.SelectedCells;
+                var storage = grid.GridStorage;
+                if (blocks == null || blocks.Count == 0 || storage == null)
+                {
+                    failureReason = null;
+                    return null;
+                }
+
+                var rowCount = storage.NumRows();
+                var columnCount = grid.ColumnsNumber;
+
+                // Indices UI de columna de datos (>= 1; el 0 es el numero de fila) y filas con
+                // alguna celda seleccionada.
+                var blockList = new List<BlockOfCells>();
+                var uiColumns = new SortedSet<int>();
+                var rows = new SortedSet<long>();
+                foreach (BlockOfCells block in blocks)
+                {
+                    var firstCol = Math.Max(block.X, 1);
+                    var endCol = Math.Min(block.X + block.Width, columnCount);
+                    var firstRow = Math.Max(block.Y, 0);
+                    var endRow = Math.Min(block.Y + block.Height, rowCount);
+                    if (firstCol >= endCol || firstRow >= endRow)
+                    {
+                        continue;
+                    }
+
+                    blockList.Add(block);
+                    for (var x = firstCol; x < endCol; x++)
+                    {
+                        uiColumns.Add(x);
+                    }
+                    for (var y = firstRow; y < endRow; y++)
+                    {
+                        rows.Add(y);
+                    }
+                }
+
+                if (uiColumns.Count == 0 || rows.Count == 0)
+                {
+                    failureReason = null;
+                    return null;
+                }
+
+                hasSelection = true;
+
+                var columnList = uiColumns.ToList();
+                var storageIndexes = columnList.Select(grid.GetStorageColumnIndexByUIIndex).ToList();
+                var names = columnList.Select(x => GetHeaderText(grid, x)).ToList();
+                var serverTypes = storageIndexes.Select(s => SsmsHost.TryGetColumnServerType(storage, s - 1)).ToList();
+
+                var data = new List<string[]>(rows.Count);
+                foreach (var y in rows)
+                {
+                    var row = new string[columnList.Count];
+                    for (var c = 0; c < columnList.Count; c++)
+                    {
+                        if (IsSelected(blockList, y, columnList[c]))
+                        {
+                            // null (si el storage lo devolviera) se trata igual que NULL: se omite.
+                            row[c] = storage.GetCellDataAsString(y, storageIndexes[c]);
+                        }
+                    }
+                    data.Add(row);
+                }
+
+                failureReason = null;
+                return new GridSelectionData(names, data, serverTypes);
+            }
+            catch (Exception ex)
+            {
+                hasSelection = true;
+                failureReason = "Error leyendo la seleccion del grid: " + ex.Message;
+                return null;
+            }
+        }
+
+        private static bool IsSelected(List<BlockOfCells> blocks, long row, int uiColumn)
+        {
+            foreach (var block in blocks)
+            {
+                if (row >= block.Y && row < block.Y + block.Height &&
+                    uiColumn >= block.X && uiColumn < block.X + block.Width)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static string GetHeaderText(IGridControl grid, int uiColumnIndex)
         {
             grid.GetHeaderInfo(uiColumnIndex, out string text, out System.Drawing.Bitmap _);

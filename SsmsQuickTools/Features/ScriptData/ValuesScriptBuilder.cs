@@ -201,6 +201,11 @@ namespace SsmsQuickTools.Features.ScriptData
             return value == null || value == NullLiteral;
         }
 
+        /// <summary>
+        /// Literal de texto no Unicode (<c>'...'</c>, sin prefijo <c>N</c>), con comillas escapadas.
+        /// </summary>
+        public static string QuoteAnsi(string value) => "'" + EscapeQuotes(value) + "'";
+
         private static string EscapeQuotes(string value) => value.Replace("'", "''");
 
         public static string QuoteIdentifier(string identifier) => "[" + identifier.Replace("]", "]]") + "]";

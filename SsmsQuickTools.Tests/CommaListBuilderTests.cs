@@ -83,6 +83,61 @@ namespace SsmsQuickTools.Tests
         }
 
         [Fact]
+        public void Build_Varchar_SinNPrefijo()
+        {
+            var text = CommaListBuilder.Build(new[] { "V" }, new[] { new[] { "a" }, new[] { "O'B" } }, new[] { "varchar" });
+
+            Assert.Equal("'a', 'O''B'", text);
+        }
+
+        [Fact]
+        public void Build_CharYText_SinNPrefijo()
+        {
+            var text = CommaListBuilder.Build(
+                new[] { "C", "T" },
+                new[] { new[] { "a", "x" }, new[] { "b", "y" } },
+                new[] { "char", "text" });
+
+            Assert.Equal("'a', 'b'" + Environment.NewLine + "'x', 'y'", text);
+        }
+
+        [Fact]
+        public void Build_Nvarchar_ConNPrefijo()
+        {
+            var text = CommaListBuilder.Build(new[] { "N" }, new[] { new[] { "a" } }, new[] { "nvarchar" });
+
+            Assert.Equal("N'a'", text);
+        }
+
+        [Fact]
+        public void Build_TipoDesconocido_ConNPrefijo()
+        {
+            var text = CommaListBuilder.Build(new[] { "N" }, new[] { new[] { "a" } }, new string[] { null });
+
+            Assert.Equal("N'a'", text);
+        }
+
+        [Fact]
+        public void Build_Varchar_ValoresNumericos_SinComillas()
+        {
+            var text = CommaListBuilder.Build(new[] { "V" }, new[] { new[] { "10" }, new[] { "20" } }, new[] { "varchar" });
+
+            Assert.Equal("10, 20", text);
+        }
+
+        [Fact]
+        public void Build_FilasDispersas_SoloCeldasSeleccionadas()
+        {
+            // Ctrl+click: fila 1 solo en Id, fila 2 solo en Nombre, fila 3 en ambas.
+            var text = CommaListBuilder.Build(
+                new[] { "Id", "Nombre" },
+                new[] { new[] { "10", null }, new[] { null, "b" }, new[] { "30", "c" } },
+                new[] { "int", "varchar" });
+
+            Assert.Equal("10, 30" + Environment.NewLine + "'b', 'c'", text);
+        }
+
+        [Fact]
         public void Build_SinColumnas_Lanza()
         {
             Assert.Throws<ArgumentException>(() => CommaListBuilder.Build(new List<string>(), new List<string[]>()));

@@ -49,6 +49,57 @@ namespace SsmsQuickTools.Ssms
     {
         private const BindingFlags InstanceAny = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+        /// <summary>
+        /// Nombre del tipo SQL de servidor (en minusculas: <c>varchar</c>, <c>nvarchar</c>, ...) de una
+        /// columna del result set que respalda un grid de resultados, o null si no se pudo obtener.
+        /// <paramref name="gridStorage"/> es <c>IGridControl.GridStorage</c>; en SSMS es el tipo internal
+        /// <c>Microsoft.SqlServer.Management.QueryExecution.QEResultSet</c> (SQLEditors.dll), que expone
+        /// <c>GetServerDataTypeName(int)</c> y <c>GetSchemaRow(int)</c> (fila de <c>GetSchemaTable</c>).
+        /// <paramref name="dataColumnIndex"/> es el indice de columna de datos: en modo grid el storage
+        /// reserva el indice 0 para el numero de fila, asi que es <c>storageIndex - 1</c> (verificado por IL
+        /// de <c>QEResultSet.GetCellDataAsString</c> en 22.6.11806.211). Mejor esfuerzo: nunca lanza.
+        /// </summary>
+        public static string TryGetColumnServerType(object gridStorage, int dataColumnIndex)
+        {
+            if (gridStorage == null || dataColumnIndex < 0)
+            {
+                return null;
+            }
+
+            var type = gridStorage.GetType();
+            var args = new object[] { dataColumnIndex };
+
+            try
+            {
+                var method = type.GetMethod("GetServerDataTypeName", InstanceAny, null, new[] { typeof(int) }, null);
+                if (method?.Invoke(gridStorage, args) is string name && !string.IsNullOrWhiteSpace(name))
+                {
+                    return name.Trim().ToLowerInvariant();
+                }
+            }
+            catch
+            {
+                // Sigue con GetSchemaRow.
+            }
+
+            try
+            {
+                var method = type.GetMethod("GetSchemaRow", InstanceAny, null, new[] { typeof(int) }, null);
+                if (method?.Invoke(gridStorage, args) is DataRow row
+                    && row.Table.Columns.Contains("DataTypeName")
+                    && row["DataTypeName"] is string name
+                    && !string.IsNullOrWhiteSpace(name))
+                {
+                    return name.Trim().ToLowerInvariant();
+                }
+            }
+            catch
+            {
+                // Tipo desconocido: el llamador conserva el comportamiento por defecto.
+            }
+
+            return null;
+        }
 
         /// <summary>
         /// Informacion de conexion de la ventana de query activa, o null si no hay ninguna

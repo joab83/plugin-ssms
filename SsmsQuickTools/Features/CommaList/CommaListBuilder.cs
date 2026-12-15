@@ -9,12 +9,17 @@ namespace SsmsQuickTools.Features.CommaList
     /// Arma, por cada columna del resultado, una linea con sus valores separados por coma
     /// (<c>a, b, c</c>), lista para pegar en un <c>IN (...)</c>. Logica pura, sin dependencias
     /// de SSMS: reusa la inferencia de tipos y el formateo de literales de
-    /// <see cref="ValuesScriptBuilder"/>. Omite NULL y quita duplicados conservando el orden
-    /// de primera aparicion.
+    /// <see cref="ValuesScriptBuilder"/>. Omite NULL (y celdas null, p.ej. no seleccionadas) y
+    /// quita duplicados conservando el orden de primera aparicion.
     /// </summary>
     public static class CommaListBuilder
     {
-        public static string Build(IReadOnlyList<string> columns, IReadOnlyList<string[]> rows)
+        /// <param name="serverTypes">
+        /// Tipo SQL de servidor por columna (minusculas), o null / elementos null si se desconoce.
+        /// Solo afecta al texto: si la columna es <c>varchar</c>/<c>char</c>/<c>text</c> el literal
+        /// sale <c>'...'</c> en vez de <c>N'...'</c>.
+        /// </param>
+        public static string Build(IReadOnlyList<string> columns, IReadOnlyList<string[]> rows, IReadOnlyList<string> serverTypes = null)
         {
             if (columns == null || columns.Count == 0)
             {
@@ -35,6 +40,10 @@ namespace SsmsQuickTools.Features.CommaList
                     sb.AppendLine();
                 }
 
+                var ansiText = types[c] == InferredSqlType.NVarChar
+                               && serverTypes != null && c < serverTypes.Count
+                               && IsAnsiTextType(serverTypes[c]);
+
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 var first = true;
                 foreach (var row in rows)
@@ -49,12 +58,17 @@ namespace SsmsQuickTools.Features.CommaList
                     {
                         sb.Append(", ");
                     }
-                    sb.Append(ValuesScriptBuilder.FormatLiteral(raw, types[c]));
+                    sb.Append(ansiText ? ValuesScriptBuilder.QuoteAnsi(raw) : ValuesScriptBuilder.FormatLiteral(raw, types[c]));
                     first = false;
                 }
             }
 
             return sb.ToString();
+        }
+
+        private static bool IsAnsiTextType(string serverType)
+        {
+            return serverType == "varchar" || serverType == "char" || serverType == "text";
         }
     }
 }

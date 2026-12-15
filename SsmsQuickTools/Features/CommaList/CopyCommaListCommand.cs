@@ -7,8 +7,9 @@ using SsmsQuickTools.Ssms;
 namespace SsmsQuickTools.Features.CommaList
 {
     /// <summary>
-    /// Comando "Copiar seleccion como lista separada por coma": lee la seleccion del grid
-    /// activo (sin fallback de portapapeles: requiere seleccion explicita), arma una linea
+    /// Comando "Copiar seleccion como lista separada por coma": lee celda por celda la seleccion
+    /// del grid activo, incluida una no contigua (sin fallback de portapapeles: requiere seleccion
+    /// explicita), arma una linea
     /// por columna con <see cref="CommaListBuilder"/> y la deja en el portapapeles.
     /// </summary>
     public sealed class CopyCommaListCommand
@@ -33,17 +34,11 @@ namespace SsmsQuickTools.Features.CommaList
         {
             ThreadHelper.ThrowIfNotOnUIThread();
 
-            var data = new GridReader().TryRead(out var reason);
+            var data = new GridReader().TryReadSelectedCells(out _, out var reason);
             if (data == null)
             {
-                MessageBox.Show(reason, "SSMS Quick Tools", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (!data.HasSelection)
-            {
                 MessageBox.Show(
-                    "Selecciona celdas en el grid de resultados antes de usar este comando.",
+                    reason ?? "Selecciona celdas en el grid de resultados antes de usar este comando.",
                     "SSMS Quick Tools",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
@@ -53,7 +48,7 @@ namespace SsmsQuickTools.Features.CommaList
             string text;
             try
             {
-                text = CommaListBuilder.Build(data.Columns, data.Rows);
+                text = CommaListBuilder.Build(data.Columns, data.Rows, data.ServerTypes);
             }
             catch (Exception ex)
             {
