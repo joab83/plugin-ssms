@@ -26,6 +26,23 @@ namespace SsmsQuickTools.Tests
         }
 
         [Fact]
+        public void Build_CeldaNoSeleccionada_SaleNull()
+        {
+            // Seleccion no contigua: celdas no seleccionadas llegan como null.
+            var columns = new List<string> { "Id", "Nombre" };
+            var rows = new List<string[]>
+            {
+                new[] { "1", null },
+                new[] { null, "Ana" },
+            };
+
+            var sql = ValuesScriptBuilder.Build(columns, rows);
+
+            Assert.Contains("(1, NULL)", sql);
+            Assert.Contains("(NULL, N'Ana')", sql);
+        }
+
+        [Fact]
         public void Build_ValorNull_SeConvierteALiteralNull()
         {
             var columns = new List<string> { "Id", "Comentario" };

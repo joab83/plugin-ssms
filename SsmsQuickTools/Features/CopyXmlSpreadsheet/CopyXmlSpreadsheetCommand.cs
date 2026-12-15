@@ -9,7 +9,8 @@ using SsmsQuickTools.Ssms;
 namespace SsmsQuickTools.Features.CopyXmlSpreadsheet
 {
     /// <summary>
-    /// Comando "Copiar seleccion como XML Spreadsheet": lee la seleccion del grid activo (sin
+    /// Comando "Copiar seleccion como XML Spreadsheet": lee celda por celda la seleccion del grid
+    /// activo, incluida una no contigua (sin
     /// fallback de portapapeles: requiere seleccion explicita, ver docs/PLAN.md M4), arma el
     /// documento con <see cref="XmlSpreadsheetBuilder"/> y lo deja en el portapapeles en el
     /// formato nativo de Excel "XML Spreadsheet", con un fallback TSV para otros destinos.
@@ -38,22 +39,20 @@ namespace SsmsQuickTools.Features.CopyXmlSpreadsheet
         {
             ThreadHelper.ThrowIfNotOnUIThread();
 
-            var data = new GridReader().TryRead(out var reason);
-            if (data == null)
-            {
-                MessageBox.Show(reason, "SSMS Quick Tools", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (!data.HasSelection)
+            // Celda por celda: soporta seleccion no contigua (Ctrl+click), que GetDataObject reduce
+            // a un solo bloque. Celdas no seleccionadas dentro de una fila seleccionada salen vacias.
+            var selection = new GridReader().TryReadSelectedCells(out _, out var reason);
+            if (selection == null)
             {
                 MessageBox.Show(
-                    "Selecciona celdas en el grid de resultados antes de usar este comando.",
+                    reason ?? "Selecciona celdas en el grid de resultados antes de usar este comando.",
                     "SSMS Quick Tools",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 return;
             }
+
+            var data = new ResultSetData(selection.Columns, selection.Rows, hasSelection: true);
 
             if (data.Rows.Count > RowLimitWithoutConfirmation)
             {

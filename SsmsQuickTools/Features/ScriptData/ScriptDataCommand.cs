@@ -77,9 +77,26 @@ namespace SsmsQuickTools.Features.ScriptData
             }
         }
 
+        /// <summary>
+        /// Con seleccion en el grid: la lee celda por celda (<see cref="GridReader.TryReadSelectedCells"/>),
+        /// asi una seleccion no contigua (Ctrl+click en columnas o celdas sueltas) da solo las columnas
+        /// y filas seleccionadas; una celda no seleccionada dentro de una fila seleccionada sale NULL.
+        /// Sin seleccion, o si esa lectura falla: grid completo (<see cref="GridReader.TryRead"/>) y,
+        /// por ultimo, el portapapeles.
+        /// </summary>
         private static ResultSetData TryReadResultSet(out string reason)
         {
-            var gridResult = new GridReader().TryRead(out var gridFailure);
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            var reader = new GridReader();
+            var selection = reader.TryReadSelectedCells(out _, out _);
+            if (selection != null)
+            {
+                reason = null;
+                return new ResultSetData(selection.Columns, selection.Rows, hasSelection: true);
+            }
+
+            var gridResult = reader.TryRead(out var gridFailure);
             if (gridResult != null)
             {
                 reason = null;

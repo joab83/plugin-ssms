@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SsmsQuickTools.Features.CopyXmlSpreadsheet;
 using Xunit;
@@ -17,6 +18,19 @@ namespace SsmsQuickTools.Tests
             Assert.Contains("<Style ss:ID=\"sHeader\"><Font ss:Bold=\"1\"/></Style>", xml);
             Assert.Contains("<Row ss:StyleID=\"sHeader\">", xml);
             Assert.Contains("<Data ss:Type=\"String\">Id</Data>", xml);
+        }
+
+        [Fact]
+        public void Build_CeldaNoSeleccionada_QuedaVacia()
+        {
+            // Seleccion no contigua: celdas no seleccionadas llegan como null.
+            var columns = new List<string> { "Id", "Nombre" };
+            var rows = new List<string[]> { new[] { "1", null }, new[] { null, "Ana" } };
+
+            var xml = XmlSpreadsheetBuilder.Build(columns, rows);
+
+            Assert.Contains("<Data ss:Type=\"Number\">1</Data></Cell>" + Environment.NewLine + "        <Cell/>", xml);
+            Assert.Contains("<Cell/>" + Environment.NewLine + "        <Cell><Data ss:Type=\"String\">Ana</Data>", xml);
         }
 
         [Fact]
