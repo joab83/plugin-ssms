@@ -15,19 +15,22 @@ Extensión VSIX para SQL Server Management Studio **22.6.0 en adelante**.
 6. **Copiar selección como lista separada por coma** (`Ctrl+K, Ctrl+7`): copia las celdas seleccionadas del grid como una línea `a, b, c` por columna (números sin comillas, texto `N'...'`; omite NULL y duplicados), lista para pegar en un `IN (...)`.
 7. **Copiar encabezados (todos / seleccionados)**: copia los nombres de columna del grid como `[A], [B], [C]` (un `]` en el nombre se duplica). "All" copia todas las columnas; "Selected" solo las que tienen celdas seleccionadas (avisa si no hay selección). Sin atajo de teclado.
 8. **Locate in Object Explorer** (`Ctrl+K, Ctrl+6`) — *experimental*: ubica y selecciona en el árbol de Object Explorer el objeto bajo el cursor o la selección de la query activa. Puede no encontrar el objeto.
-9. **About**: muestra versión y fecha de compilación de la extensión.
+9. **Editor History**: guarda automáticamente copias del texto de cada hoja de query en un log por hoja y por día: al abrirla, al ejecutarla (F5, Ctrl+E o botón Execute), cada N minutos (solo la hoja activa) y al cerrarla. Configurable en `%APPDATA%\SsmsQuickTools\editorhistory.json`; ver "Configurar Editor History".
+10. **About**: muestra versión y fecha de compilación de la extensión.
 
 ## Dónde están los comandos
 
 - **Menú Quick Tools** (barra principal de SSMS):
   - Submenú **Query**: Script Object as CREATE, Script Object as ALTER, Locate in Object Explorer.
   - Submenú **Results Grid**: Copy Selection as Script SELECT, Copy Selection as SpreadSheet (Excel), Copy Selection as Comma List, Copy All Headers, Copy Selected Headers.
+  - Open Editor History Folder: abre en el Explorador la carpeta de logs de Editor History.
   - About.
 - **Click derecho en el editor de query**: submenú **Quick Tools** con Script Object as CREATE, Script Object as ALTER y Locate in Object Explorer. Aparece también al editar un objeto abierto con Modify.
 - **Click derecho en el grid de resultados**: los comandos de Results Grid (Script SELECT, SpreadSheet, Comma List, All/Selected Headers), sueltos, cada uno con su propio icono.
 - **Toolbar "SSMS Quick Tools"**: combo Quick Connections.
 
 Auto Replacement no tiene comando de menú ni atajo: solo se dispara con Enter, Tab o Espacio.
+Editor History tampoco tiene atajo: funciona solo, según su archivo de configuración.
 
 | Atajo | Comando |
 | ----- | ------- |
@@ -95,8 +98,10 @@ dotnet test SsmsQuickTools.Tests
 ```
 
 Cubren solo la lógica pura sin dependencia de SSMS (armado de scripts VALUES, parseo de nombres,
-XML Spreadsheet, lista por coma, encabezados y Auto Replacement). Lectura del grid, scripting SMO,
-cambio de conexión y el filtro de teclado del editor se verifican a mano contra una instancia real de SSMS.
+XML Spreadsheet, lista por coma, encabezados, Auto Replacement y Editor History: configuración, cabecera
+de los snapshots, nombres de los logs y depuración). Lectura del grid, scripting SMO, cambio de conexión,
+el filtro de teclado del editor y los eventos de Editor History se verifican a mano contra una instancia
+real de SSMS.
 
 ## Depurar
 
@@ -137,8 +142,9 @@ Códigos de salida:
 | `3` | La extensión sigue presente tras desinstalar y limpiar |
 
 Si SSMS se instaló para todos los usuarios, puede hacer falta ejecutar PowerShell como administrador.
-Los datos de usuario en `%APPDATA%\SsmsQuickTools\` (`connections.json`, `autoreplacement.xml`) nunca se
-borran; para eliminarlos, hacerlo a mano.
+Los datos de usuario en `%APPDATA%\SsmsQuickTools\` (`connections.json`, `autoreplacement.xml`,
+`editorhistory.json` y la carpeta de logs `EditorHistory\`) nunca se borran; para eliminarlos, hacerlo a
+mano. Si `logPath` apunta a otra carpeta, esos logs quedan ahí.
 
 ## Configurar Quick Connect
 
@@ -198,3 +204,60 @@ SELECT TOP 200 * FROM #
 texto); si no aparece en `Replacement`, el cursor queda al final. `SelectReplacement=true` selecciona
 todo el texto insertado en lugar de posicionar el cursor. No expande dentro de cadenas ni comentarios
 SQL. Se dispara solo con Enter, Tab o Espacio (la tecla se consume al expandir); no hay comando de menú.
+
+## Configurar Editor History
+
+Editar `%APPDATA%\SsmsQuickTools\editorhistory.json` (se crea con estos valores si no existe al iniciar
+SSMS). Los cambios se aplican sin reiniciar SSMS:
+
+```json
+{
+  "enabled": true,
+  "logPath": "%APPDATA%\\SsmsQuickTools\\EditorHistory",
+  "intervalMinutes": 5,
+  "retentionDays": 30
+}
+```
+
+| Campo | Significado |
+| ----- | ----------- |
+| `enabled` | `false` desactiva todos los snapshots. |
+| `logPath` | Carpeta de los logs. Acepta variables de entorno (`%APPDATA%`, etc.). Vacío: el valor por defecto. |
+| `intervalMinutes` | Cada cuántos minutos se guarda la hoja activa. `0` desactiva el guardado periódico. |
+| `retentionDays` | Días de logs que se conservan (hoy incluido). `0` desactiva la depuración. |
+
+Un valor negativo vuelve al valor por defecto. Si el JSON es inválido, se sigue usando la última
+configuración válida y el error queda en el ActivityLog de SSMS.
+
+Estructura de los logs: una carpeta por día y un archivo por hoja.
+
+```
+%APPDATA%\SsmsQuickTools\EditorHistory\
+  2026-12-15\
+    SQLQuery1.sql.log
+    SQLQuery1 (2).sql.log
+    foo.sql.log
+```
+
+Cada snapshot se agrega al final del archivo, con una cabecera de una línea seguida del texto completo de la
+hoja. La cabecera es un comentario T-SQL, así que el log se puede abrir en SSMS:
+
+```
+-- ==== 2026-12-15 14:32:05 | Execute | SERVER\INST | MiBase | C:\x\foo.sql ====
+```
+
+Comportamiento:
+
+- No se graba una hoja vacía ni un snapshot con el mismo texto que el anterior de esa hoja.
+- Al ejecutar solo una selección, se guarda la hoja completa.
+- Una hoja guardada se identifica por su ruta: si se reabre el mismo `.sql` el mismo día, sigue en el mismo log.
+  Un archivo con el mismo nombre en otra carpeta va a `nombre (2).sql.log`.
+- Una hoja sin guardar (`SQLQuery1.sql`) tiene su propio log por ventana. Si después se guarda con otro
+  nombre, los snapshots siguientes van al log del archivo guardado.
+- Al iniciar SSMS se borran las carpetas de día más viejas que `retentionDays`. Solo se borran carpetas cuyo
+  nombre es exactamente una fecha `yyyy-MM-dd`; nada más dentro de `logPath` se toca.
+- Los errores de escritura (ruta inválida, sin permisos, disco lleno) no interrumpen el trabajo: quedan en el
+  ActivityLog de SSMS.
+
+> **Aviso:** los logs guardan el texto de las queries sin cifrar. Si las queries pueden contener datos
+> sensibles, desactivar la función con `"enabled": false` o apuntar `logPath` a una carpeta protegida.

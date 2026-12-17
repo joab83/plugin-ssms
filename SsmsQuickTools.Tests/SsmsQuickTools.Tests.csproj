@@ -33,6 +33,11 @@
     <Compile Include="..\SsmsQuickTools\Features\AutoReplacement\TokenScanner.cs" Link="AutoReplacement\TokenScanner.cs" />
     <Compile Include="..\SsmsQuickTools\Features\AutoReplacement\SqlContextScanner.cs" Link="AutoReplacement\SqlContextScanner.cs" />
     <Compile Include="..\SsmsQuickTools\Features\AutoReplacement\AutoReplacementExpander.cs" Link="AutoReplacement\AutoReplacementExpander.cs" />
+    <Compile Include="..\SsmsQuickTools\Features\EditorHistory\EditorHistorySettings.cs" Link="EditorHistory\EditorHistorySettings.cs" />
+    <Compile Include="..\SsmsQuickTools\Features\EditorHistory\EditorHistorySettingsParser.cs" Link="EditorHistory\EditorHistorySettingsParser.cs" />
+    <Compile Include="..\SsmsQuickTools\Features\EditorHistory\SnapshotFormatter.cs" Link="EditorHistory\SnapshotFormatter.cs" />
+    <Compile Include="..\SsmsQuickTools\Features\EditorHistory\LogFileNamer.cs" Link="EditorHistory\LogFileNamer.cs" />
+    <Compile Include="..\SsmsQuickTools\Features\EditorHistory\RetentionPolicy.cs" Link="EditorHistory\RetentionPolicy.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -119,6 +119,85 @@ namespace SsmsQuickTools.Ssms
         }
 
         /// <summary>
+        /// GUID (formato <c>{...}</c>, como lo espera <c>DTE.Events.CommandEvents</c>) del command set
+        /// del editor SQL, <c>SQLWorkbenchCommands.GUID_SQLEditorCommandSet</c>
+        /// (<c>{52692960-56BC-4989-B5D3-94C47A513E8D}</c> en 22.6). Editor History (Milestone 10).
+        /// </summary>
+        public static string ExecuteQueryCommandGuid => SQLWorkbenchCommands.GUID_SQLEditorCommandSet.ToString("B").ToUpperInvariant();
+
+        /// <summary>
+        /// Id del comando "Execute" (F5, Ctrl+E, Alt+X y boton Execute disparan el mismo):
+        /// <c>SQLWorkbenchCommands.cmdidExecuteQuery</c> (0x0001). Verificado en vivo (docs/PLAN.md M10).
+        /// </summary>
+        public static int ExecuteQueryCommandId => SQLWorkbenchCommands.cmdidExecuteQuery;
+
+        /// <summary>
+        /// True si <paramref name="docView"/> (<c>VSFPROPID_DocView</c> de un frame de documento) es una
+        /// ventana de query T-SQL (<c>SqlScriptEditorControl</c>).
+        /// </summary>
+        public static bool IsQueryWindowDocView(object docView)
+        {
+            // Por nombre y no con "is SqlScriptEditorControl": referenciar ese tipo al compilar
+            // arrastra Microsoft.VisualStudio.Interop 18.0 (la de SSMS) contra la 17.0 del SDK (CS1705).
+            for (var type = docView?.GetType(); type != null; type = type.BaseType)
+            {
+                if (type.FullName == SqlScriptEditorControlTypeName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private const string SqlScriptEditorControlTypeName = "Microsoft.SqlServer.Management.UI.VSIntegration.Editors.SqlScriptEditorControl";
+
+        /// <summary>
+        /// Texto completo, servidor y base de una ventana de query (Editor History, M10). Servidor y
+        /// base quedan null si la ventana no esta conectada o no se pueden leer; el texto, null si
+        /// <paramref name="docView"/> no es una ventana de query. Mejor esfuerzo: nunca lanza.
+        /// <list type="bullet">
+        /// <item>Texto: <c>ScriptEditorControl.EditorText</c> (publico, leido por reflection).</item>
+        /// <item>Servidor: interfaz publica <c>ISqlToolsWindowWithConnectionState.Connection</c>, la misma que
+        /// usa <c>ScriptFactory.TryGettingCurrentlyActiveWndConnection</c>.</item>
+        /// <item>Base: <c>CurrentDB</c> (protected en <c>SqlScriptEditorControl</c>; por reflection).</item>
+        /// </list>
+        /// </summary>
+        public static void ReadQueryWindowState(object docView, out string text, out string server, out string database)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+
+            text = null;
+            server = null;
+            database = null;
+
+            if (!IsQueryWindowDocView(docView))
+            {
+                return;
+            }
+
+            // EditorText es publico, pero se lee por reflection por el mismo motivo que IsQueryWindowDocView.
+            if (TryGetInheritedPropertyValue<string>(docView, docView.GetType(), "EditorText", out var editorText))
+            {
+                text = editorText;
+            }
+
+            try
+            {
+                server = (docView as Microsoft.SqlServer.Management.UI.VSIntegration.ISqlToolsWindowWithConnectionState)?.Connection?.ServerName;
+            }
+            catch (Exception)
+            {
+                server = null;
+            }
+
+            if (server != null && TryGetInheritedPropertyValue<string>(docView, docView.GetType(), "CurrentDB", out var currentDb))
+            {
+                database = currentDb;
+            }
+        }
+
+        /// <summary>
         /// Reconecta in-place la ventana de query activa a <paramref name="target"/>/<paramref name="database"/>
         /// (Quick Connect, Milestone 1). Si la ventana activa esta conectada al mismo servidor, solo
         /// cambia la base (propiedad publica <c>CurrentDB</c> de <c>SqlScriptEditorControl</c>, la

@@ -55,5 +55,7 @@ namespace SsmsQuickTools
         public const uint CopySelectedHeadersCommand = 0x0207;
         // Comando "Edit Top N Rows" (menu contextual del editor + Quick Tools > Query)
         public const uint EditTopNRowsCommand = 0x0208;
+        // Comando "Open Editor History Folder" (menu Quick Tools, spec 05)
+        public const uint OpenEditorHistoryFolderCommand = 0x0209;
     }
 }

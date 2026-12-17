@@ -175,6 +175,19 @@
         </Strings>
       </Button>
 
+      <!-- Open Editor History Folder (spec 05): abre logPath de editorhistory.json en el Explorador.
+           Directo en Quick Tools, despues de los submenus Query (0x0100) y Results Grid (0x0200). -->
+      <Button guid="guidQuickToolsCmdSet" id="cmdidOpenEditorHistoryFolderCommand" priority="0x0300" type="Button">
+        <Parent guid="guidQuickToolsCmdSet" id="QuickToolsMenuGroup" />
+        <Icon guid="ImageCatalogGuid" id="History" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Open Editor History Folder</ButtonText>
+          <MenuText>Open Editor History Folder</MenuText>
+          <ToolTipText>Opens the folder where Editor History saves the query sheet logs</ToolTipText>
+        </Strings>
+      </Button>
+
       <!-- Locate in Object Explorer (spec 01): ubica y selecciona en el arbol de Object
            Explorer el objeto seleccionado o bajo el cursor en la query activa. -->
       <Button guid="guidQuickToolsCmdSet" id="cmdidLocateObjectCommand" priority="0x0130" type="Button">
@@ -331,6 +344,7 @@
       <IDSymbol name="cmdidCopyAllHeadersCommand" value="0x0206" />
       <IDSymbol name="cmdidCopySelectedHeadersCommand" value="0x0207" />
       <IDSymbol name="cmdidEditTopNRowsCommand" value="0x0208" />
+      <IDSymbol name="cmdidOpenEditorHistoryFolderCommand" value="0x0209" />
     </GuidSymbol>
 
     <!-- GUID_SQLEditorGroup de SQLEditors.dll; 0x70 = IDM_SQLWB_SQLRESGRID_CONTEXT,

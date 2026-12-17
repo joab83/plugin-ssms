@@ -10,6 +10,7 @@ using SsmsQuickTools.Features.AutoReplacement;
 using SsmsQuickTools.Features.CommaList;
 using SsmsQuickTools.Features.CopyHeaders;
 using SsmsQuickTools.Features.CopyXmlSpreadsheet;
+using SsmsQuickTools.Features.EditorHistory;
 using SsmsQuickTools.Features.EditTopRows;
 using SsmsQuickTools.Features.LocateObject;
 using SsmsQuickTools.Features.QuickConnect;
@@ -30,6 +31,10 @@ namespace SsmsQuickTools
     [ProvideMenuResource("Menus.ctmenu", 1)]
     public sealed class SsmsQuickToolsPackage : AsyncPackage
     {
+        // Referencia viva durante toda la sesion: el servicio tiene el timer y los enganches
+        // de eventos (RDT, DTE) de Editor History.
+        private EditorHistoryService _editorHistoryService;
+
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
             await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -57,6 +62,19 @@ namespace SsmsQuickTools
 
             var autoReplacementCatalog = new AutoReplacementCatalog();
             new AutoReplacementService(autoReplacementCatalog);
+
+            // Editor History (spec 05). Un fallo al engancharse no debe impedir que cargue el
+            // resto del paquete: se registra y la funcion queda inactiva.
+            var editorHistoryCatalog = new EditorHistoryCatalog();
+            new OpenEditorHistoryFolderCommand(this, commandService, editorHistoryCatalog).Register();
+            try
+            {
+                _editorHistoryService = new EditorHistoryService(editorHistoryCatalog);
+            }
+            catch (Exception ex) when (!ErrorHandler.IsCriticalException(ex))
+            {
+                ActivityLog.TryLogWarning(nameof(SsmsQuickToolsPackage), "EditorHistoryService: " + ex);
+            }
 
             new AboutCommand(this, commandService).Register();
         }
